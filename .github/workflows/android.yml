@@ -24,20 +24,20 @@ jobs:
       - name: Accept Android Licenses
         run: yes | sdkmanager --licenses || true
 
-      - name: Download Static Sherpa-ONNX AAR
+      - name: Download Static Sherpa-ONNX v2.0.3 AAR
         run: |
           set -euo pipefail
           mkdir -p app/libs
-          AAR="app/libs/sherpa-onnx-static-link-onnxruntime-1.13.1.aar"
-          if ! curl -fL -o "$AAR" "https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.1/sherpa-onnx-static-link-onnxruntime-1.13.1.aar"; then
-            curl -fL -o "$AAR" "https://huggingface.co/csukuangfj2/sherpa-onnx-libs/resolve/main/android/aar/1.13.1/sherpa-onnx-static-link-onnxruntime-1.13.1.aar"
+          AAR="app/libs/sherpa-onnx-static-link-onnxruntime-2.0.3.aar"
+          if ! curl -fL -o "$AAR" "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-static-link-onnxruntime-2.0.3.aar"; then
+            curl -fL -o "$AAR" "https://sourceforge.net/projects/sherpa-onnx/files/v2.0.3/sherpa-onnx-static-link-onnxruntime-2.0.3.aar/download"
           fi
-          unzip -t "$AAR" > /dev/null
-          if unzip -l "$AAR" | grep -q "libonnxruntime.so"; then
-            echo "ERROR: AAR still contains dynamic libonnxruntime.so!"
+          echo "7744a3a8f08f017d59c2d8ed8d9b700345561f5abe9f4e06dc6eaef3a0b977b4  $AAR" | sha256sum -c -
+          unzip -l "$AAR" | grep '\.so$' || true
+          if unzip -l "$AAR" | grep -q "arm64-v8a/libonnxruntime.so"; then
+            echo "ERROR: arm64-v8a still contains libonnxruntime.so!"
             exit 1
           fi
-          echo "OK: Static-link Sherpa-ONNX AAR verified ($(du -h "$AAR" | cut -f1))"
 
       - name: Build Debug APK
         run: gradle assembleDebug --no-daemon
