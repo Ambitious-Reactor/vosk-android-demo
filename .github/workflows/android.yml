@@ -24,12 +24,26 @@ jobs:
       - name: Accept Android Licenses
         run: yes | sdkmanager --licenses || true
 
-      - name: Build Debug APK (Force Sherpa ONNX Runtime)
+      - name: Download Static Sherpa-ONNX AAR
         run: |
-          gradle :app:mergeDebugNativeLibs --no-daemon
-          find /home/runner/.gradle/caches -path "*moonshine*" -name "libonnxruntime.so" -delete
-          rm -rf app/build/intermediates/merged_native_libs
-          gradle assembleDebug --no-daemon
+          set -euo pipefail
+          mkdir -p app/libs
+          AAR="app/libs/sherpa-onnx-static-link-onnxruntime-1.13.1.aar"
+          if ! curl -fL -o "$AAR" "https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.1/sherpa-onnx-static-link-onnxruntime-1.13.1.aar"; then
+            curl -fL -o "$AAR" "https://huggingface.co/csukuangfj2/sherpa-onnx-libs/resolve/main/android/aar/1.13.1/sherpa-onnx-static-link-onnxruntime-1.13.1.aar"
+          fi
+          unzip -t "$AAR" > /dev/null
+          if unzip -l "$AAR" | grep -q "libonnxruntime.so"; then
+            echo "ERROR: AAR still contains dynamic libonnxruntime.so!"
+            exit 1
+          fi
+          echo "OK: Static-link Sherpa-ONNX AAR verified ($(du -h "$AAR" | cut -f1))"
+
+      - name: Build Debug APK
+        run: gradle assembleDebug --no-daemon
+
+      - name: Verify Packaged Native Libs
+        run: unzip -l app/build/outputs/apk/debug/*.apk | grep '\.so$' || true
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
