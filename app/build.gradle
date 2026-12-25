@@ -6,7 +6,6 @@ plugins {
 repositories {
     google()
     mavenCentral()
-    maven { url 'https://jitpack.io' }
 }
 
 android {
@@ -27,7 +26,6 @@ android {
 
     packagingOptions {
         pickFirst '**/libc++_shared.so'
-        pickFirst '**/libonnxruntime.so'
     }
 
     compileOptions {
@@ -45,5 +43,5 @@ dependencies {
     implementation 'net.java.dev.jna:jna:5.18.1@aar'
     implementation 'com.alphacephei:vosk-android:0.3.75@aar'
     implementation 'ai.moonshine:moonshine-voice:0.1.6'
-    implementation 'com.github.k2-fsa:sherpa-onnx:v1.13.1'
+    implementation files('libs/sherpa-onnx-static-link-onnxruntime-1.13.1.aar')
 }
