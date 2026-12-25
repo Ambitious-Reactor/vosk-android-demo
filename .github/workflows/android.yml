@@ -24,8 +24,12 @@ jobs:
       - name: Accept Android Licenses
         run: yes | sdkmanager --licenses || true
 
-      - name: Build Debug APK
-        run: gradle assembleDebug --no-daemon
+      - name: Build Debug APK (Force Sherpa ONNX Runtime)
+        run: |
+          gradle :app:mergeDebugNativeLibs --no-daemon
+          find /home/runner/.gradle/caches -path "*moonshine*" -name "libonnxruntime.so" -delete
+          rm -rf app/build/intermediates/merged_native_libs
+          gradle assembleDebug --no-daemon
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
