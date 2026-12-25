@@ -43,5 +43,5 @@ dependencies {
     implementation 'net.java.dev.jna:jna:5.18.1@aar'
     implementation 'com.alphacephei:vosk-android:0.3.75@aar'
     implementation 'ai.moonshine:moonshine-voice:0.1.6'
-    implementation files('libs/sherpa-onnx-static-link-onnxruntime-1.13.1.aar')
+    implementation files('libs/sherpa-onnx-static-link-onnxruntime-2.0.3.aar')
 }
