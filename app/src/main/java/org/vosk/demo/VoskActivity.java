@@ -64,7 +64,7 @@ public class VoskActivity extends Activity {
     private MicTranscriber moonshineMic;
     private Model voskModel;
     private SpeechService voskService;
-    private Object studioEngineObj; // Lazy loaded to prevent JNI crash on boot
+    private Object studioEngineObj;
     private TextView resultView;
     private Button micButton, saveClearBtn, historyBtn, langBtn, macroBtn, shareBtn, floatBtn;
     private ProgressBar loaderBar;
@@ -85,6 +85,9 @@ public class VoskActivity extends Activity {
     public void onCreate(Bundle state) {
         super.onCreate(state);
         instance = this;
+        requestWindowFeature(Window.FEATURE_NO_TITLE);
+        if (getActionBar() != null) getActionBar().hide();
+
         setContentView(R.layout.main);
         prefs = getSharedPreferences("vv_prefs", MODE_PRIVATE);
         draftFile = new File(getFilesDir(), "voicevault_draft.txt");
@@ -115,13 +118,41 @@ public class VoskActivity extends Activity {
         if (micButton.getParent() instanceof ViewGroup) {
             root = (ViewGroup) micButton.getParent();
             root.setPadding(16, 16, 16, 16);
+
+            LinearLayout brandHeader = new LinearLayout(this);
+            brandHeader.setOrientation(LinearLayout.HORIZONTAL);
+            brandHeader.setGravity(Gravity.CENTER_VERTICAL);
+            brandHeader.setPadding(8, 12, 8, 12);
+
+            TextView rgbLeft = new TextView(this);
+            rgbLeft.setText(" ◈ "); rgbLeft.setTextSize(14);
+            rgbLeft.setTextColor(Color.parseColor("#00F0FF"));
+
+            TextView titleText = new TextView(this);
+            titleText.setText("X T A L K  //  A M O L E D");
+            titleText.setTextSize(14);
+            titleText.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+            titleText.setTextColor(Color.WHITE);
+            titleText.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+
+            TextView rgbRight = new TextView(this);
+            rgbRight.setText(" ◈ "); rgbRight.setTextSize(14);
+            rgbRight.setTextColor(Color.parseColor("#FF003C"));
+
+            brandHeader.addView(rgbLeft);
+            brandHeader.addView(titleText, titleLp);
+            brandHeader.addView(rgbRight);
+
             LinearLayout topRow = new LinearLayout(this);
             topRow.setOrientation(LinearLayout.HORIZONTAL);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             lp.setMargins(4, 4, 4, 4);
             topRow.addView(langBtn, lp); topRow.addView(macroBtn, lp); topRow.addView(shareBtn, lp); topRow.addView(floatBtn, lp);
-            root.addView(topRow, 0);
-            root.addView(loaderBar, 1);
+
+            root.addView(brandHeader, 0);
+            root.addView(topRow, 1);
+            root.addView(loaderBar, 2);
         }
 
         applyAmoledTheme(root);
@@ -142,14 +173,14 @@ public class VoskActivity extends Activity {
     private void showSplashOverlay() {
         final TextView splash = new TextView(this);
         splash.setText("X T A L K");
-        splash.setTextSize(34);
+        splash.setTextSize(36);
         splash.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         splash.setTextColor(Color.parseColor("#00F0FF"));
         splash.setBackgroundColor(Color.BLACK);
         splash.setGravity(Gravity.CENTER);
         addContentView(splash, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         AlphaAnimation fade = new AlphaAnimation(1f, 0f);
-        fade.setStartOffset(750); fade.setDuration(450);
+        fade.setStartOffset(700); fade.setDuration(400);
         fade.setAnimationListener(new android.view.animation.Animation.AnimationListener() {
             @Override public void onAnimationStart(android.view.animation.Animation a) {}
             @Override public void onAnimationRepeat(android.view.animation.Animation a) {}
@@ -161,8 +192,13 @@ public class VoskActivity extends Activity {
     }
 
     private void applyAmoledTheme(ViewGroup root) {
-        getWindow().setStatusBarColor(Color.BLACK);
-        getWindow().setNavigationBarColor(Color.BLACK);
+        Window w = getWindow();
+        w.setStatusBarColor(Color.BLACK);
+        w.setNavigationBarColor(Color.BLACK);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && w.getInsetsController() != null) {
+            w.getInsetsController().setSystemBarsAppearance(0, WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS);
+        }
+
         resultView.setBackgroundColor(Color.BLACK);
         resultView.setTextColor(Color.parseColor("#E2E8F0"));
 
@@ -387,9 +423,8 @@ public class VoskActivity extends Activity {
                         deleteRecursive(voskRootDir);
                     } else {
                         try {
-                            if (studioEngineObj != null) {
-                                ((StudioEngine) studioEngineObj).deleteAllModels();
-                            } else {
+                            if (studioEngineObj != null) ((StudioEngine) studioEngineObj).deleteAllModels();
+                            else {
                                 deleteRecursive(new File(getFilesDir(), "nvidia_parakeet_int8"));
                                 deleteRecursive(new File(getFilesDir(), "nvidia_parakeet_fp32"));
                             }
@@ -430,11 +465,8 @@ public class VoskActivity extends Activity {
             setLoadingAnim(true);
             worker.execute(() -> {
                 try {
-                    if (studioEngineObj == null) {
-                        studioEngineObj = new StudioEngine(VoskActivity.this);
-                    }
-                    final StudioEngine se = (StudioEngine) studioEngineObj;
-                    se.init(code, msg -> runOnUiThread(() -> langBtn.setText(msg)));
+                    if (studioEngineObj == null) studioEngineObj = new StudioEngine(VoskActivity.this);
+                    ((StudioEngine) studioEngineObj).init(code, msg -> runOnUiThread(() -> langBtn.setText(msg)));
                     runOnUiThread(() -> { setLoadingAnim(false); langBtn.setText(tag); micButton.setText("Start Speaking (" + tag + ")"); micButton.setEnabled(true); });
                 } catch (Throwable e) {
                     runOnUiThread(() -> { setLoadingAnim(false); langBtn.setText("Retry"); resultView.setText("Parakeet Error: " + e.getMessage()); });
