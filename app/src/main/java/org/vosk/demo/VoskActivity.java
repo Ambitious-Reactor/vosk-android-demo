@@ -28,7 +28,6 @@ import java.util.concurrent.*;
 import java.util.zip.*;
 
 public class VoskActivity extends Activity {
-    private static final String APP_VERSION = "v4.0";
     private static final String REPO_API = "https://api.github.com/repos/Ambitious-Reactor/x-talk/releases/latest";
     private static final int PERM_REQ = 1, OVERLAY_REQ = 2, EXPORT_REQ = 3;
 
@@ -65,11 +64,11 @@ public class VoskActivity extends Activity {
     private Model voskModel;
     private SpeechService voskService;
     private Object studioEngineObj;
-    private TextView resultView;
+    private TextView resultView, decodeBanner;
     private Button micButton, saveClearBtn, historyBtn, menuBtn, langBtn, macroBtn, shareBtn, floatBtn;
     private ProgressBar loaderBar;
     private volatile boolean isListening = false;
-    private String activeLang = "";
+    private String activeLang = "", appVersion = "v?";
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final StringBuilder committedText = new StringBuilder();
     private File draftFile, logsFile, macrosFile, voskRootDir;
@@ -84,6 +83,7 @@ public class VoskActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         instance = this;
+        try { appVersion = "v" + getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception ignored) {}
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         if (getActionBar() != null) getActionBar().hide();
         setContentView(R.layout.main);
@@ -112,6 +112,14 @@ public class VoskActivity extends Activity {
         loaderBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         loaderBar.setIndeterminate(true); loaderBar.setVisibility(View.GONE);
 
+        decodeBanner = new TextView(this);
+        decodeBanner.setGravity(Gravity.CENTER);
+        decodeBanner.setTextColor(Color.parseColor("#00F0FF"));
+        decodeBanner.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        decodeBanner.setTextSize(13);
+        decodeBanner.setPadding(16, 14, 16, 14);
+        decodeBanner.setVisibility(View.GONE);
+
         ViewGroup root = null;
         if (micButton.getParent() instanceof ViewGroup) {
             root = (ViewGroup) micButton.getParent();
@@ -119,14 +127,14 @@ public class VoskActivity extends Activity {
             LinearLayout hdr = new LinearLayout(this);
             hdr.setOrientation(0); hdr.setGravity(Gravity.CENTER_VERTICAL); hdr.setPadding(8, 12, 8, 12);
             TextView l = new TextView(this); l.setText(" ⬡ "); l.setTextColor(Color.parseColor("#00F0FF"));
-            TextView t = new TextView(this); t.setText("H E X T A L K  //  " + APP_VERSION); t.setTypeface(Typeface.MONOSPACE, Typeface.BOLD); t.setTextColor(Color.WHITE); t.setGravity(Gravity.CENTER);
-            TextView r = new TextView(this); r.setText(" ⬡ "); r.setTextColor(Color.parseColor("#FF003C"));
+            TextView t = new TextView(this); t.setText("H E X T A L K  //  " + appVersion); t.setTypeface(Typeface.MONOSPACE, Typeface.BOLD); t.setTextColor(Color.WHITE); t.setGravity(Gravity.CENTER);
+            TextView r = new TextView(this); r.setText(" ⬡ "); r.setTextColor(Color.parseColor("#38BDF8"));
             hdr.addView(l); hdr.addView(t, new LinearLayout.LayoutParams(0, -2, 1f)); hdr.addView(r);
 
             LinearLayout topRow = new LinearLayout(this); topRow.setOrientation(0);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f); lp.setMargins(3, 4, 3, 4);
             topRow.addView(menuBtn, lp); topRow.addView(langBtn, lp); topRow.addView(macroBtn, lp); topRow.addView(shareBtn, lp); topRow.addView(floatBtn, lp);
-            root.addView(hdr, 0); root.addView(topRow, 1); root.addView(loaderBar, 2);
+            root.addView(hdr, 0); root.addView(topRow, 1); root.addView(loaderBar, 2); root.addView(decodeBanner, 3);
         }
         applyAmoledTheme(root);
         showSplashOverlay();
@@ -145,6 +153,21 @@ public class VoskActivity extends Activity {
         Button b = new Button(this); b.setText(label); b.setTextSize(11); b.setPadding(2, 12, 2, 12); b.setSingleLine(true); b.setOnClickListener(oc); return b;
     }
 
+    private void showDecodePulse(String msg) {
+        runOnUiThread(() -> {
+            if (decodeBanner == null) return;
+            if (msg == null) { decodeBanner.clearAnimation(); decodeBanner.setVisibility(View.GONE); return; }
+            decodeBanner.setText("⬡ " + msg + " ⬡");
+            if (decodeBanner.getVisibility() != View.VISIBLE) {
+                decodeBanner.setVisibility(View.VISIBLE);
+                AlphaAnimation p = new AlphaAnimation(0.45f, 1f);
+                p.setDuration(420); p.setRepeatMode(Animation.REVERSE); p.setRepeatCount(Animation.INFINITE);
+                decodeBanner.startAnimation(p);
+            }
+            if (engineListener != null) engineListener.onPartialText("⬡ " + msg);
+        });
+    }
+
     private double getDeviceRamGb() {
         ActivityManager am = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
         ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
@@ -160,7 +183,7 @@ public class VoskActivity extends Activity {
             "📚 Specialized Dictionaries",
             "🧠 Parakeet Mode [" + (useRamDecode() ? "RAM" : "DISK") + "]",
             "🌐 Switch / Delete Models",
-            "🔄 Check for Updates (" + APP_VERSION + ")"
+            "🔄 Check for Updates (" + appVersion + ")"
         };
         showNeon(darkBuilder().setTitle("☰ HexTalk Menu").setItems(opts, (d, idx) -> {
             if (idx == 0) showSetupShortcutsDialog();
@@ -180,7 +203,7 @@ public class VoskActivity extends Activity {
                 c.setRequestProperty("User-Agent", "HexTalk-App");
                 c.setConnectTimeout(10000); c.setReadTimeout(10000);
                 if (c.getResponseCode() == 404) {
-                    runOnUiThread(() -> Toast.makeText(this, "On " + APP_VERSION + " (no releases published yet).", Toast.LENGTH_LONG).show());
+                    runOnUiThread(() -> Toast.makeText(this, "On " + appVersion + " (no releases published yet).", Toast.LENGTH_LONG).show());
                     return;
                 }
                 BufferedReader br = new BufferedReader(new InputStreamReader(c.getInputStream()));
@@ -188,13 +211,13 @@ public class VoskActivity extends Activity {
                 while ((line = br.readLine()) != null) sb.append(line);
                 br.close();
                 JSONObject o = new JSONObject(sb.toString());
-                String tag = o.optString("tag_name", APP_VERSION);
+                String tag = o.optString("tag_name", appVersion);
                 String url = o.optString("html_url", "https://github.com/Ambitious-Reactor/x-talk/releases");
                 runOnUiThread(() -> showNeon(darkBuilder()
-                    .setTitle(tag.equalsIgnoreCase(APP_VERSION) ? "✓ Up to Date" : "🆕 Update Available: " + tag)
-                    .setMessage("Installed: " + APP_VERSION + "\nLatest Release: " + tag + "\n\nRecommended: use F-Droid or Obtainium for automatic updates.")
+                    .setTitle(tag.equalsIgnoreCase(appVersion) ? "✓ Up to Date" : "🆕 Update Available: " + tag)
+                    .setMessage("Installed: " + appVersion + "\nLatest Release: " + tag + "\n\nRecommended: use F-Droid or Obtainium for automatic updates.")
                     .setPositiveButton("Open Releases", (d, w) -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))))
-                    .setNegativeButton("Close", null).create(), "#00FF66"));
+                    .setNegativeButton("Close", null).create(), "#00E5FF"));
             } catch (Exception e) {
                 runOnUiThread(() -> Toast.makeText(this, "Update check failed: " + e.getMessage(), Toast.LENGTH_SHORT).show());
             } finally { if (c != null) c.disconnect(); }
@@ -223,7 +246,7 @@ public class VoskActivity extends Activity {
                 Toast.makeText(this, "Disk-Chunk: Short sentences safe. Long clips may cut off/lose data.", Toast.LENGTH_LONG).show();
             }
             if (launch) { prefs.edit().putString("selected_lang", tier).apply(); initLanguage(tier); }
-        }).setNegativeButton("Cancel", null).create(), "#FFE600");
+        }).setNegativeButton("Cancel", null).create(), "#00E5FF");
     }
 
     private void showBlockedDialog(String title, String body, String tier, String hex) {
@@ -240,22 +263,25 @@ public class VoskActivity extends Activity {
             if (i == 0) startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
             else if (i == 1) startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
             else startActivityForResult(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())), OVERLAY_REQ);
-        }).setNegativeButton("Close", null).create(), "#00FF66");
+        }).setNegativeButton("Close", null).create(), "#00E5FF");
     }
 
     private void showDictPacksDialog() {
         String[] names = {"Tech (Android, iOS, PC, Gaming, Linux)", "Author (Writing, Publishing, Spelling)", "Engineering (Hardware, Math, Systems)"};
         String[] keys = {"tech", "author", "eng"};
         boolean[] chk = {dictEngine.isPackEnabled("tech"), dictEngine.isPackEnabled("author"), dictEngine.isPackEnabled("eng")};
-        showNeon(darkBuilder().setTitle("📚 Specialized Dictionaries").setMultiChoiceItems(names, chk, (d, w, c) -> dictEngine.setPackEnabled(keys[w], c)).setPositiveButton("Done", (d, w) -> prefs.edit().putBoolean("dict_onboarded", true).apply()).create(), "#FFE600");
+        showNeon(darkBuilder().setTitle("📚 Specialized Dictionaries").setMultiChoiceItems(names, chk, (d, w, c) -> dictEngine.setPackEnabled(keys[w], c)).setPositiveButton("Done", (d, w) -> prefs.edit().putBoolean("dict_onboarded", true).apply()).create(), "#38BDF8");
     }
 
     private void showSplashOverlay() {
         final TextView sp = new TextView(this);
-        sp.setText("⬡\n\nH E X T A L K\n" + APP_VERSION); sp.setTextSize(30); sp.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        sp.setTextColor(Color.parseColor("#00F0FF")); sp.setBackgroundColor(Color.BLACK); sp.setGravity(Gravity.CENTER);
+        sp.setText("⬡\n\nH E X T A L K\n" + appVersion);
+        sp.setTextSize(32); sp.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        sp.setTextColor(Color.parseColor("#E0F7FF"));
+        sp.setBackgroundColor(Color.parseColor("#021626"));
+        sp.setGravity(Gravity.CENTER);
         addContentView(sp, new ViewGroup.LayoutParams(-1, -1));
-        AlphaAnimation f = new AlphaAnimation(1f, 0f); f.setStartOffset(650); f.setDuration(400);
+        AlphaAnimation f = new AlphaAnimation(1f, 0f); f.setStartOffset(700); f.setDuration(420);
         f.setAnimationListener(new Animation.AnimationListener() {
             @Override public void onAnimationStart(Animation a) {}
             @Override public void onAnimationRepeat(Animation a) {}
@@ -265,28 +291,29 @@ public class VoskActivity extends Activity {
     }
 
     private void applyAmoledTheme(ViewGroup root) {
-        Window w = getWindow(); w.setStatusBarColor(Color.BLACK); w.setNavigationBarColor(Color.BLACK);
+        Window w = getWindow(); w.setStatusBarColor(Color.parseColor("#020B14")); w.setNavigationBarColor(Color.parseColor("#020B14"));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && w.getInsetsController() != null)
             w.getInsetsController().setSystemBarsAppearance(0, WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS);
-        resultView.setBackgroundColor(Color.BLACK); resultView.setTextColor(Color.parseColor("#E2E8F0"));
+        resultView.setBackgroundColor(Color.parseColor("#020B14")); resultView.setTextColor(Color.parseColor("#E0F7FF"));
         if (root != null) styleNeon(root, null, 0f, 6f, 28f);
-        styleNeon(menuBtn, "#FFE600", 0f, 4f, 18f); styleNeon(langBtn, "#00F0FF", 50f, 4f, 18f);
-        styleNeon(macroBtn, "#FF003C", 100f, 4f, 18f); styleNeon(shareBtn, "#00FF66", 150f, 4f, 18f);
-        styleNeon(floatBtn, "#FF6B00", 200f, 4f, 18f); styleNeon(micButton, "#00F0FF", 240f, 4f, 20f);
+        styleNeon(menuBtn, "#38BDF8", 0f, 4f, 18f); styleNeon(langBtn, "#00F0FF", 50f, 4f, 18f);
+        styleNeon(macroBtn, "#FFE600", 100f, 4f, 18f); styleNeon(shareBtn, "#00FF66", 150f, 4f, 18f);
+        styleNeon(floatBtn, "#38BDF8", 200f, 4f, 18f); styleNeon(micButton, "#00F0FF", 240f, 4f, 20f);
         if (saveClearBtn != null) styleNeon(saveClearBtn, "#00FF66", 90f, 4f, 20f);
-        if (historyBtn != null) styleNeon(historyBtn, "#FFE600", 270f, 4f, 20f);
+        if (historyBtn != null) styleNeon(historyBtn, "#38BDF8", 270f, 4f, 20f);
+        styleNeon(decodeBanner, "#00F0FF", 120f, 3f, 18f);
         neonAnim = ValueAnimator.ofFloat(0f, 360f); neonAnim.setDuration(2600); neonAnim.setRepeatCount(-1); neonAnim.setInterpolator(new LinearInterpolator());
         neonAnim.addUpdateListener(a -> { neonAngle[0] = (float) a.getAnimatedValue(); for (View v : neonViews) v.invalidate(); });
         neonAnim.start();
     }
 
     private void styleNeon(View v, String hex, final float off, final float sw, final float rad) {
-        final int[] cols = {Color.parseColor("#00F0FF"), Color.parseColor("#FF003C"), Color.parseColor("#FFE600"), Color.parseColor("#FF6B00"), Color.parseColor("#00FF66"), Color.parseColor("#00F0FF")};
+        final int[] cols = {Color.parseColor("#00F0FF"), Color.parseColor("#0284C7"), Color.parseColor("#38BDF8"), Color.parseColor("#00FFCC"), Color.parseColor("#00F0FF")};
         Drawable d = new Drawable() {
             final Paint f = new Paint(Paint.ANTI_ALIAS_FLAG), s = new Paint(Paint.ANTI_ALIAS_FLAG); final Matrix m = new Matrix();
             @Override public void draw(Canvas c) {
                 Rect r = getBounds(); RectF rf = new RectF(r.left + sw, r.top + sw, r.right - sw, r.bottom - sw);
-                f.setColor(Color.BLACK); c.drawRoundRect(rf, rad, rad, f);
+                f.setColor(Color.parseColor("#020B14")); c.drawRoundRect(rf, rad, rad, f);
                 SweepGradient sg = new SweepGradient(rf.centerX(), rf.centerY(), cols, null);
                 m.setRotate((neonAngle[0] + off) % 360f, rf.centerX(), rf.centerY()); sg.setLocalMatrix(m);
                 s.setShader(sg); s.setStyle(Paint.Style.STROKE); s.setStrokeWidth(sw); c.drawRoundRect(rf, rad, rad, s);
@@ -298,7 +325,7 @@ public class VoskActivity extends Activity {
 
     private AlertDialog.Builder darkBuilder() { return new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert); }
     private AlertDialog showNeon(AlertDialog d, String hex) {
-        d.show(); if (d.getWindow() != null) { GradientDrawable g = new GradientDrawable(); g.setColor(Color.BLACK); g.setCornerRadius(24f); g.setStroke(3, Color.parseColor(hex)); d.getWindow().setBackgroundDrawable(g); } return d;
+        d.show(); if (d.getWindow() != null) { GradientDrawable g = new GradientDrawable(); g.setColor(Color.parseColor("#020B14")); g.setCornerRadius(24f); g.setStroke(3, Color.parseColor(hex)); d.getWindow().setBackgroundDrawable(g); } return d;
     }
     private void setLoadingAnim(boolean show) {
         runOnUiThread(() -> { if (loaderBar == null) return; AlphaAnimation a = new AlphaAnimation(show ? 0f : 1f, show ? 1f : 0f); a.setDuration(250); loaderBar.startAnimation(a); loaderBar.setVisibility(show ? 0 : 8); });
@@ -310,7 +337,7 @@ public class VoskActivity extends Activity {
         } else {
             Intent s = new Intent(this, FloatingMicService.class);
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(s); else startService(s);
-            Toast.makeText(this, "Floating Mic Active!", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Floating Mic Active! Tap × to close.", Toast.LENGTH_SHORT).show();
         }
     }
     private void loadMacros() {
@@ -323,7 +350,7 @@ public class VoskActivity extends Activity {
         showNeon(darkBuilder().setTitle("Custom Macros (" + keys.size() + ")").setItems(items, (d, i) -> {
             String k = keys.get(i);
             showNeon(darkBuilder().setMessage("Delete '" + k + "'?").setPositiveButton("Delete", (d2, w) -> { macrosObj.remove(k); writeFile(macrosFile, macrosObj.toString()); showMacrosDialog(); }).setNegativeButton("Cancel", null).create(), "#FF003C");
-        }).setPositiveButton("+ Add Macro", (d, w) -> showAddMacroDialog()).setNegativeButton("Close", null).create(), "#FFE600");
+        }).setPositiveButton("+ Add Macro", (d, w) -> showAddMacroDialog()).setNegativeButton("Close", null).create(), "#00E5FF");
     }
     private void showAddMacroDialog() {
         LinearLayout b = new LinearLayout(this); b.setOrientation(1); b.setPadding(40, 20, 40, 10);
@@ -459,12 +486,30 @@ public class VoskActivity extends Activity {
         if (isListening) {
             if (isParakeet(activeLang) && studioEngineObj != null) {
                 isListening = false; if (engineListener != null) engineListener.onStateChanged(false);
-                micButton.setEnabled(false); micButton.setText(useRamDecode() ? "RAM Decoding..." : "Disk Chunking..."); setLoadingAnim(true);
+                micButton.setEnabled(false);
+                final boolean ram = useRamDecode();
+                String startMsg = ram ? "RAM Decoding..." : "Disk Chunking...";
+                micButton.setText(startMsg); setLoadingAnim(true);
+                if (!ram) showDecodePulse(startMsg);
                 final String tag = activeLang.equals("ultimate") ? "ULT" : "LEG";
                 worker.execute(() -> {
-                    String res = ""; try { res = ((StudioEngine) studioEngineObj).stopAndTranscribe(msg -> runOnUiThread(() -> micButton.setText(msg))); } catch (Throwable ignored) {}
+                    String res = "";
+                    try {
+                        res = ((StudioEngine) studioEngineObj).stopAndTranscribe(msg -> runOnUiThread(() -> {
+                            micButton.setText(msg);
+                            if (!ram) showDecodePulse(msg);
+                        }));
+                    } catch (Throwable ignored) {}
                     final String fr = res;
-                    runOnUiThread(() -> { setLoadingAnim(false); micButton.setEnabled(true); micButton.setText("Start Speaking (" + tag + ")"); micButton.setTextColor(Color.parseColor("#00F0FF")); if (!fr.isEmpty()) appendCommitted(fr); copyText(committedText.toString().trim(), "Copied!"); updateDisplay(); });
+                    runOnUiThread(() -> {
+                        showDecodePulse(null);
+                        setLoadingAnim(false); micButton.setEnabled(true);
+                        micButton.setText("Start Speaking (" + tag + ")");
+                        micButton.setTextColor(Color.parseColor("#00F0FF"));
+                        if (!fr.isEmpty()) appendCommitted(fr);
+                        copyText(committedText.toString().trim(), "Copied!");
+                        updateDisplay();
+                    });
                 }); return;
             }
             stopEngines(); micButton.setText("Start Speaking (" + activeLang.toUpperCase() + ")"); copyText(committedText.toString().trim(), "Copied!"); updateDisplay(); return;
