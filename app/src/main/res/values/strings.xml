@@ -1,1 +1,13 @@
-<string name="accessibility_desc">Xtalk auto-pastes your offline voice dictation at your cursor. 100% offline, zero data leaves your phone.</string>
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Xtalk</string>
+    <string name="accessibility_desc">Xtalk auto-pastes your offline voice dictation at your cursor. 100% offline, zero data leaves your phone.</string>
+    <string name="recognize_file">Save &amp; Clear</string>
+    <string name="recognize_microphone">Start Speaking</string>
+    <string name="stop_microphone">Stop Speaking</string>
+    <string name="pause">History</string>
+    <string name="continue_text">Continue</string>
+    <string name="say_something">Tap Start Speaking...</string>
+    <string name="preparing">Preparing model...</string>
+    <string name="ready">Ready</string>
+</resources>
