@@ -28,7 +28,10 @@ import java.util.concurrent.*;
 import java.util.zip.*;
 
 public class VoskActivity extends Activity {
+    private static final String APP_VERSION = "v4.0";
+    private static final String REPO_API = "https://api.github.com/repos/Ambitious-Reactor/x-talk/releases/latest";
     private static final int PERM_REQ = 1, OVERLAY_REQ = 2, EXPORT_REQ = 3;
+
     public interface EngineListener { void onStateChanged(boolean isListening); void onPartialText(String liveText); }
     private static VoskActivity instance;
     private static EngineListener engineListener;
@@ -116,7 +119,7 @@ public class VoskActivity extends Activity {
             LinearLayout hdr = new LinearLayout(this);
             hdr.setOrientation(0); hdr.setGravity(Gravity.CENTER_VERTICAL); hdr.setPadding(8, 12, 8, 12);
             TextView l = new TextView(this); l.setText(" ⬡ "); l.setTextColor(Color.parseColor("#00F0FF"));
-            TextView t = new TextView(this); t.setText("H E X T A L K  //  v3.6"); t.setTypeface(Typeface.MONOSPACE, Typeface.BOLD); t.setTextColor(Color.WHITE); t.setGravity(Gravity.CENTER);
+            TextView t = new TextView(this); t.setText("H E X T A L K  //  " + APP_VERSION); t.setTypeface(Typeface.MONOSPACE, Typeface.BOLD); t.setTextColor(Color.WHITE); t.setGravity(Gravity.CENTER);
             TextView r = new TextView(this); r.setText(" ⬡ "); r.setTextColor(Color.parseColor("#FF003C"));
             hdr.addView(l); hdr.addView(t, new LinearLayout.LayoutParams(0, -2, 1f)); hdr.addView(r);
 
@@ -152,13 +155,50 @@ public class VoskActivity extends Activity {
     private boolean useRamDecode() { return (getDeviceRamGb() >= 9.2 || isDevOverride()) && prefs.getString("studio_mode", "disk").equals("ram"); }
 
     private void showMainMenu() {
-        String[] opts = {"⚙ Setup & Permissions (1-Tap)", "📚 Specialized Dictionaries", "🧠 Parakeet Mode [" + (useRamDecode() ? "RAM" : "DISK") + "]", "🌐 Switch / Delete Models"};
+        String[] opts = {
+            "⚙ Setup & Permissions (1-Tap)",
+            "📚 Specialized Dictionaries",
+            "🧠 Parakeet Mode [" + (useRamDecode() ? "RAM" : "DISK") + "]",
+            "🌐 Switch / Delete Models",
+            "🔄 Check for Updates (" + APP_VERSION + ")"
+        };
         showNeon(darkBuilder().setTitle("☰ HexTalk Menu").setItems(opts, (d, idx) -> {
             if (idx == 0) showSetupShortcutsDialog();
             else if (idx == 1) showDictPacksDialog();
             else if (idx == 2) showDecodeModePicker(activeLang.isEmpty() ? "legendary" : activeLang, false);
-            else showLanguageMenu(false);
+            else if (idx == 3) showLanguageMenu(false);
+            else checkForUpdates();
         }).setNegativeButton("Close", null).create(), "#00F0FF");
+    }
+
+    private void checkForUpdates() {
+        Toast.makeText(this, "Checking GitHub Releases...", Toast.LENGTH_SHORT).show();
+        worker.execute(() -> {
+            HttpURLConnection c = null;
+            try {
+                c = (HttpURLConnection) new URL(REPO_API).openConnection();
+                c.setRequestProperty("User-Agent", "HexTalk-App");
+                c.setConnectTimeout(10000); c.setReadTimeout(10000);
+                if (c.getResponseCode() == 404) {
+                    runOnUiThread(() -> Toast.makeText(this, "On " + APP_VERSION + " (no releases published yet).", Toast.LENGTH_LONG).show());
+                    return;
+                }
+                BufferedReader br = new BufferedReader(new InputStreamReader(c.getInputStream()));
+                StringBuilder sb = new StringBuilder(); String line;
+                while ((line = br.readLine()) != null) sb.append(line);
+                br.close();
+                JSONObject o = new JSONObject(sb.toString());
+                String tag = o.optString("tag_name", APP_VERSION);
+                String url = o.optString("html_url", "https://github.com/Ambitious-Reactor/x-talk/releases");
+                runOnUiThread(() -> showNeon(darkBuilder()
+                    .setTitle(tag.equalsIgnoreCase(APP_VERSION) ? "✓ Up to Date" : "🆕 Update Available: " + tag)
+                    .setMessage("Installed: " + APP_VERSION + "\nLatest Release: " + tag + "\n\nRecommended: use F-Droid or Obtainium for automatic updates.")
+                    .setPositiveButton("Open Releases", (d, w) -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))))
+                    .setNegativeButton("Close", null).create(), "#00FF66"));
+            } catch (Exception e) {
+                runOnUiThread(() -> Toast.makeText(this, "Update check failed: " + e.getMessage(), Toast.LENGTH_SHORT).show());
+            } finally { if (c != null) c.disconnect(); }
+        });
     }
 
     private void showDecodeModePicker(String tier, boolean launch) {
@@ -207,12 +247,12 @@ public class VoskActivity extends Activity {
         String[] names = {"Tech (Android, iOS, PC, Gaming, Linux)", "Author (Writing, Publishing, Spelling)", "Engineering (Hardware, Math, Systems)"};
         String[] keys = {"tech", "author", "eng"};
         boolean[] chk = {dictEngine.isPackEnabled("tech"), dictEngine.isPackEnabled("author"), dictEngine.isPackEnabled("eng")};
-        showNeon(darkBuilder().setTitle("📚 Specialized Dictionaries").setMultiChoiceItems(names, chk, (d, w, c) -> dictEngine.setPackEnabled(keys[w], c)).setPositiveButton("Done", null).create(), "#FFE600");
+        showNeon(darkBuilder().setTitle("📚 Specialized Dictionaries").setMultiChoiceItems(names, chk, (d, w, c) -> dictEngine.setPackEnabled(keys[w], c)).setPositiveButton("Done", (d, w) -> prefs.edit().putBoolean("dict_onboarded", true).apply()).create(), "#FFE600");
     }
 
     private void showSplashOverlay() {
         final TextView sp = new TextView(this);
-        sp.setText("⬡\n\nH E X T A L K"); sp.setTextSize(32); sp.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        sp.setText("⬡\n\nH E X T A L K\n" + APP_VERSION); sp.setTextSize(30); sp.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         sp.setTextColor(Color.parseColor("#00F0FF")); sp.setBackgroundColor(Color.BLACK); sp.setGravity(Gravity.CENTER);
         addContentView(sp, new ViewGroup.LayoutParams(-1, -1));
         AlphaAnimation f = new AlphaAnimation(1f, 0f); f.setStartOffset(650); f.setDuration(400);
@@ -295,7 +335,11 @@ public class VoskActivity extends Activity {
             if (!k.isEmpty() && !v.isEmpty()) try { macrosObj.put(k, v); writeFile(macrosFile, macrosObj.toString()); } catch (Exception ignored) {}
         }).setNegativeButton("Cancel", null).create(), "#00FF66");
     }
-    private void bootOrPickLanguage() { String s = prefs.getString("selected_lang", ""); if (s.isEmpty()) showLanguageMenu(true); else initLanguage(s); }
+    private void bootOrPickLanguage() {
+        String s = prefs.getString("selected_lang", "");
+        if (s.isEmpty()) showLanguageMenu(true);
+        else { initLanguage(s); if (!prefs.getBoolean("dict_onboarded", false)) showDictPacksDialog(); }
+    }
     private void showLanguageMenu(boolean first) {
         String[] opts = new String[LANG_NAMES.length + 1]; System.arraycopy(LANG_NAMES, 0, opts, 0, LANG_NAMES.length); opts[LANG_NAMES.length] = "Manage / Delete Downloaded Languages";
         AlertDialog.Builder b = darkBuilder().setTitle(first ? "HexTalk — Select Engine" : "Switch Engine / Models").setItems(opts, (d, i) -> {
