@@ -14,7 +14,7 @@ import androidx.core.app.NotificationCompat;
 public class FloatingMicService extends Service {
     private WindowManager wm;
     private View floatView;
-    private TextView micBtn, badge;
+    private TextView micBtn, closeBtn, badge;
     private int touchSlop;
     private ValueAnimator borderAnim;
 
@@ -24,12 +24,12 @@ public class FloatingMicService extends Service {
         touchSlop = ViewConfiguration.get(this).getScaledTouchSlop();
         String chId = "vv_floating_ch";
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel ch = new NotificationChannel(chId, "Xtalk Floating Mic", NotificationManager.IMPORTANCE_LOW);
+            NotificationChannel ch = new NotificationChannel(chId, "HexTalk Floating Mic", NotificationManager.IMPORTANCE_LOW);
             ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(ch);
         }
         Notification n = new NotificationCompat.Builder(this, chId)
-            .setContentTitle("Xtalk Floating Mic")
-            .setContentText("Tap AMOLED pill to dictate")
+            .setContentTitle("HexTalk Floating Mic")
+            .setContentText("Tap MIC to dictate • Tap × to close")
             .setSmallIcon(android.R.drawable.ic_btn_speak_now).build();
         startForeground(101, n);
 
@@ -43,7 +43,7 @@ public class FloatingMicService extends Service {
             }
             @Override public void onPartialText(String live) {
                 new Handler(Looper.getMainLooper()).post(() -> {
-                    if (badge != null && VoskActivity.isRecording()) {
+                    if (badge != null && live != null && !live.isEmpty()) {
                         badge.setVisibility(View.VISIBLE);
                         badge.setText(live.length() > 24 ? "..." + live.substring(live.length() - 24) : live);
                     }
@@ -54,8 +54,8 @@ public class FloatingMicService extends Service {
 
     private void stylePill(boolean listening) {
         if (micBtn == null) return;
-        micBtn.setTextColor(Color.parseColor(listening ? "#FF003C" : "#00F0FF"));
-        micBtn.setText(listening ? " ● REC " : " MIC ");
+        micBtn.setTextColor(Color.parseColor(listening ? "#FF003C" : "#00E5FF"));
+        micBtn.setText(listening ? " ● REC " : " ⬡ MIC ");
     }
 
     private void initPill() {
@@ -74,12 +74,26 @@ public class FloatingMicService extends Service {
         micBtn = new TextView(this);
         micBtn.setTextSize(14);
         micBtn.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        micBtn.setPadding(26, 16, 26, 16);
+        micBtn.setPadding(24, 16, 16, 16);
+
+        closeBtn = new TextView(this);
+        closeBtn.setText(" × ");
+        closeBtn.setTextSize(16);
+        closeBtn.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        closeBtn.setTextColor(Color.parseColor("#94A3B8"));
+        closeBtn.setPadding(10, 14, 20, 14);
+        closeBtn.setOnClickListener(v -> stopSelf());
+
+        LinearLayout pillBody = new LinearLayout(this);
+        pillBody.setOrientation(LinearLayout.HORIZONTAL);
+        pillBody.setGravity(Gravity.CENTER_VERTICAL);
+        pillBody.addView(micBtn);
+        pillBody.addView(closeBtn);
 
         final int[] colors = {
-            Color.parseColor("#00F0FF"), Color.parseColor("#FF003C"),
-            Color.parseColor("#FFE600"), Color.parseColor("#FF6B00"),
-            Color.parseColor("#00FF66"), Color.parseColor("#00F0FF")
+            Color.parseColor("#00F0FF"), Color.parseColor("#0284C7"),
+            Color.parseColor("#38BDF8"), Color.parseColor("#00E5FF"),
+            Color.parseColor("#00F0FF")
         };
         final float[] angle = {0f};
         Drawable neonBg = new Drawable() {
@@ -89,39 +103,39 @@ public class FloatingMicService extends Service {
             @Override public void draw(Canvas c) {
                 Rect b = getBounds();
                 RectF rf = new RectF(b.left + 3, b.top + 3, b.right - 3, b.bottom - 3);
-                fill.setColor(Color.BLACK);
+                fill.setColor(Color.parseColor("#020B14"));
                 c.drawRoundRect(rf, 40f, 40f, fill);
                 SweepGradient sg = new SweepGradient(rf.centerX(), rf.centerY(), colors, null);
                 m.setRotate(angle[0], rf.centerX(), rf.centerY());
                 sg.setLocalMatrix(m);
                 stroke.setShader(sg);
                 stroke.setStyle(Paint.Style.STROKE);
-                stroke.setStrokeWidth(5f);
+                stroke.setStrokeWidth(4.5f);
                 c.drawRoundRect(rf, 40f, 40f, stroke);
             }
             @Override public void setAlpha(int a) {}
             @Override public void setColorFilter(ColorFilter cf) {}
             @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
         };
-        micBtn.setBackground(neonBg);
+        pillBody.setBackground(neonBg);
         borderAnim = ValueAnimator.ofFloat(0f, 360f);
-        borderAnim.setDuration(2200);
+        borderAnim.setDuration(2000);
         borderAnim.setRepeatCount(ValueAnimator.INFINITE);
         borderAnim.setInterpolator(new LinearInterpolator());
-        borderAnim.addUpdateListener(a -> { angle[0] = (float) a.getAnimatedValue(); micBtn.invalidate(); });
+        borderAnim.addUpdateListener(a -> { angle[0] = (float) a.getAnimatedValue(); pillBody.invalidate(); });
         borderAnim.start();
 
         stylePill(VoskActivity.isRecording());
 
         badge = new TextView(this);
         badge.setTextSize(11); badge.setTextColor(Color.parseColor("#00F0FF"));
-        badge.setBackgroundColor(Color.BLACK);
+        badge.setBackgroundColor(Color.parseColor("#020B14"));
         badge.setPadding(12, 10, 12, 10); badge.setVisibility(View.GONE);
 
-        layout.addView(micBtn); layout.addView(badge);
+        layout.addView(pillBody); layout.addView(badge);
         floatView = layout;
 
-        floatView.setOnTouchListener(new View.OnTouchListener() {
+        micBtn.setOnTouchListener(new View.OnTouchListener() {
             private int ix, iy; private float sx, sy; private boolean moved;
             @Override public boolean onTouch(View v, MotionEvent e) {
                 if (e.getAction() == MotionEvent.ACTION_DOWN) {
@@ -143,6 +157,11 @@ public class FloatingMicService extends Service {
             }
         });
         wm.addView(floatView, lp);
+    }
+
+    @Override public void onTaskRemoved(Intent rootIntent) {
+        stopSelf();
+        super.onTaskRemoved(rootIntent);
     }
 
     @Override public void onDestroy() {
