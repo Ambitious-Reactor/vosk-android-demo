@@ -20,6 +20,12 @@ jobs:
           gradle-version: "8.13"
       - name: Accept Android Licenses
         run: yes | sdkmanager --licenses || true
+      - name: Read Version from app/build.gradle
+        run: |
+          VER=$(grep -oP 'versionName\s+"\K[^"]+' app/build.gradle | head -n1)
+          echo "APK_NAME=HexTalk-v${VER}.apk" >> "$GITHUB_ENV"
+          echo "ART_NAME=HexTalk-v${VER}" >> "$GITHUB_ENV"
+          echo "Building HexTalk v${VER}"
       - name: Download Static Sherpa-ONNX v2.0.3 AAR
         run: |
           set -euo pipefail
@@ -29,13 +35,13 @@ jobs:
             curl -fL -o "$AAR" "https://sourceforge.net/projects/sherpa-onnx/files/v2.0.3/sherpa-onnx-static-link-onnxruntime-2.0.3.aar/download"
           fi
           echo "7744a3a8f08f017d59c2d8ed8d9b700345561f5abe9f4e06dc6eaef3a0b977b4  $AAR" | sha256sum -c -
-      - name: Build & Package HexTalk-v4.0.apk
+      - name: Build & Package APK
         run: |
           gradle assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/HexTalk-v4.0.apk
-      - name: Upload HexTalk-v4.0.apk
+          cp app/build/outputs/apk/debug/app-debug.apk "app/build/outputs/apk/debug/${APK_NAME}"
+      - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: HexTalk-v4.0
-          path: app/build/outputs/apk/debug/HexTalk-v4.0.apk
+          name: ${{ env.ART_NAME }}
+          path: app/build/outputs/apk/debug/${{ env.APK_NAME }}
           if-no-files-found: error
