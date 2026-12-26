@@ -4,13 +4,23 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:fillColor="#000000" android:pathData="M0,0h108v108h-108z" />
-    <path android:strokeColor="#00F0FF" android:strokeWidth="4.5" android:strokeLineJoin="round"
-        android:pathData="M54,10 L92,32 L92,76 L54,98 L16,76 L16,32 Z" />
-    <path android:strokeColor="#FF003C" android:strokeWidth="2.5" android:strokeLineJoin="round"
-        android:pathData="M54,18 L85,36 L85,72 L54,90 L23,72 L23,36 Z" />
-    <path android:fillColor="#FFE600"
-        android:pathData="M54,29 C48,29 43,34 43,40 L43,55 C43,61 48,66 54,66 C60,66 65,61 65,55 L65,40 C65,34 60,29 54,29 Z" />
-    <path android:strokeColor="#00FF66" android:strokeWidth="4" android:strokeLineCap="round"
-        android:pathData="M35,55 C35,66 43.5,74 54,74 C64.5,74 73,66 73,55 M54,74 L54,82 M43,82 L65,82" />
+    <!-- Deep Cyber Blue-Black Background -->
+    <path android:fillColor="#020B14" android:pathData="M0,0h108v108h-108z" />
+    <!-- Ambient Dark Cyan Glow Ring -->
+    <path android:fillColor="#062236"
+        android:pathData="M54,4 L98,29 L98,79 L54,104 L10,79 L10,29 Z" />
+    <!-- Outer Electric Cyan Hexagon -->
+    <path android:fillColor="#03121F" android:strokeColor="#00E5FF"
+        android:strokeWidth="4" android:strokeLineJoin="round"
+        android:pathData="M54,11 L91,32.5 L91,75.5 L54,97 L17,75.5 L17,32.5 Z" />
+    <!-- Inner Rotating Square / Diamond Core -->
+    <path android:fillColor="#072D44" android:strokeColor="#38BDF8"
+        android:strokeWidth="2.5" android:strokeLineJoin="round"
+        android:pathData="M54,24 L84,54 L54,84 L24,54 Z" />
+    <!-- Crisp Cyan/White Soundwave Bars -->
+    <path android:strokeColor="#E0F7FF" android:strokeWidth="4" android:strokeLineCap="round"
+        android:pathData="M38,48 L38,60 M46,41 L46,67 M54,35 L54,73 M62,41 L62,67 M70,48 L70,60" />
+    <!-- Bright Cyan Core Dot Accents -->
+    <path android:fillColor="#00F0FF" android:pathData="M54,11 m-3,0 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0" />
+    <path android:fillColor="#00F0FF" android:pathData="M54,97 m-3,0 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0" />
 </vector>
