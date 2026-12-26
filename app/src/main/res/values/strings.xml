@@ -6,7 +6,8 @@
     <string name="recognize_microphone">Start Speaking</string>
     <string name="stop_microphone">Stop Speaking</string>
     <string name="pause">History</string>
-    <string name="continue_text">Continue</string>
+    <string name="continueRecognition">Continue</string>
+    <string name="starting">Starting...</string>
     <string name="say_something">Tap Start Speaking...</string>
     <string name="preparing">Preparing model...</string>
     <string name="ready">Ready</string>
