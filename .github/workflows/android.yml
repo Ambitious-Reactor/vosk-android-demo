@@ -1,4 +1,4 @@
-name: Build Hextalk APK
+name: Build HexTalk APK
 on:
   push:
     branches: [ "**" ]
@@ -29,12 +29,13 @@ jobs:
             curl -fL -o "$AAR" "https://sourceforge.net/projects/sherpa-onnx/files/v2.0.3/sherpa-onnx-static-link-onnxruntime-2.0.3.aar/download"
           fi
           echo "7744a3a8f08f017d59c2d8ed8d9b700345561f5abe9f4e06dc6eaef3a0b977b4  $AAR" | sha256sum -c -
-      - name: Build & Package Xtalk-v3.915.635.apk
+      - name: Build & Package HexTalk-v4.0.apk
         run: |
           gradle assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/Xtalk-v3.5.apk
-      - name: Upload Hextalk-v4.0.apk
+          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/HexTalk-v4.0.apk
+      - name: Upload HexTalk-v4.0.apk
         uses: actions/upload-artifact@v4
         with:
-          name: Xtalk-v3.5
-          path: app/build/outputs/apk/debug/Hexatalk-v3.915.635.apk
+          name: HexTalk-v4.0
+          path: app/build/outputs/apk/debug/HexTalk-v4.0.apk
+          if-no-files-found: error
