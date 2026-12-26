@@ -39,7 +39,7 @@ public class VoskActivity extends Activity {
     }
     public static void triggerGlobalToggle(Context ctx) {
         if (instance != null) instance.runOnUiThread(() -> instance.toggleListening());
-        else Toast.makeText(ctx, "Open Xtalk first", Toast.LENGTH_SHORT).show();
+        else Toast.makeText(ctx, "Open HexTalk first", Toast.LENGTH_SHORT).show();
     }
 
     private static final String[] LANG_NAMES = {
@@ -63,7 +63,7 @@ public class VoskActivity extends Activity {
     private SpeechService voskService;
     private Object studioEngineObj;
     private TextView resultView;
-    private Button micButton, saveClearBtn, historyBtn, menuBtn, langBtn, shareBtn, floatBtn;
+    private Button micButton, saveClearBtn, historyBtn, menuBtn, langBtn, macroBtn, shareBtn, floatBtn;
     private ProgressBar loaderBar;
     private volatile boolean isListening = false;
     private String activeLang = "";
@@ -101,10 +101,11 @@ public class VoskActivity extends Activity {
         saveClearBtn = findViewById(R.id.recognize_file);
         historyBtn = findViewById(R.id.pause);
 
-        menuBtn = new Button(this); menuBtn.setText("☰"); menuBtn.setOnClickListener(v -> showMainMenu());
-        langBtn = new Button(this); langBtn.setText("Lang"); langBtn.setOnClickListener(v -> showLanguageMenu(false));
-        shareBtn = new Button(this); shareBtn.setText("Share"); shareBtn.setOnClickListener(v -> shareText(committedText.toString().trim()));
-        floatBtn = new Button(this); floatBtn.setText("Float"); floatBtn.setOnClickListener(v -> toggleFloatingMic());
+        menuBtn = mkTopBtn("☰", v -> showMainMenu());
+        langBtn = mkTopBtn("Lang", v -> showLanguageMenu(false));
+        macroBtn = mkTopBtn("Macro", v -> showMacrosDialog());
+        shareBtn = mkTopBtn("Share", v -> shareText(committedText.toString().trim()));
+        floatBtn = mkTopBtn("Float", v -> toggleFloatingMic());
         loaderBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         loaderBar.setIndeterminate(true); loaderBar.setVisibility(View.GONE);
 
@@ -113,16 +114,15 @@ public class VoskActivity extends Activity {
             root = (ViewGroup) micButton.getParent();
             root.setPadding(16, 16, 16, 16);
             LinearLayout hdr = new LinearLayout(this);
-            hdr.setOrientation(LinearLayout.HORIZONTAL); hdr.setGravity(Gravity.CENTER_VERTICAL); hdr.setPadding(8, 12, 8, 12);
-            TextView l = new TextView(this); l.setText(" ◈ "); l.setTextColor(Color.parseColor("#00F0FF"));
-            TextView t = new TextView(this); t.setText("X T A L K  //  v3.5"); t.setTypeface(Typeface.MONOSPACE, Typeface.BOLD); t.setTextColor(Color.WHITE); t.setGravity(Gravity.CENTER);
-            TextView r = new TextView(this); r.setText(" ◈ "); r.setTextColor(Color.parseColor("#FF003C"));
+            hdr.setOrientation(0); hdr.setGravity(Gravity.CENTER_VERTICAL); hdr.setPadding(8, 12, 8, 12);
+            TextView l = new TextView(this); l.setText(" ⬡ "); l.setTextColor(Color.parseColor("#00F0FF"));
+            TextView t = new TextView(this); t.setText("H E X T A L K  //  v3.6"); t.setTypeface(Typeface.MONOSPACE, Typeface.BOLD); t.setTextColor(Color.WHITE); t.setGravity(Gravity.CENTER);
+            TextView r = new TextView(this); r.setText(" ⬡ "); r.setTextColor(Color.parseColor("#FF003C"));
             hdr.addView(l); hdr.addView(t, new LinearLayout.LayoutParams(0, -2, 1f)); hdr.addView(r);
 
-            LinearLayout topRow = new LinearLayout(this);
-            topRow.setOrientation(LinearLayout.HORIZONTAL);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f); lp.setMargins(4, 4, 4, 4);
-            topRow.addView(menuBtn, lp); topRow.addView(langBtn, lp); topRow.addView(shareBtn, lp); topRow.addView(floatBtn, lp);
+            LinearLayout topRow = new LinearLayout(this); topRow.setOrientation(0);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f); lp.setMargins(3, 4, 3, 4);
+            topRow.addView(menuBtn, lp); topRow.addView(langBtn, lp); topRow.addView(macroBtn, lp); topRow.addView(shareBtn, lp); topRow.addView(floatBtn, lp);
             root.addView(hdr, 0); root.addView(topRow, 1); root.addView(loaderBar, 2);
         }
         applyAmoledTheme(root);
@@ -138,6 +138,10 @@ public class VoskActivity extends Activity {
         else bootOrPickLanguage();
     }
 
+    private Button mkTopBtn(String label, View.OnClickListener oc) {
+        Button b = new Button(this); b.setText(label); b.setTextSize(11); b.setPadding(2, 12, 2, 12); b.setSingleLine(true); b.setOnClickListener(oc); return b;
+    }
+
     private double getDeviceRamGb() {
         ActivityManager am = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
         ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
@@ -148,12 +152,11 @@ public class VoskActivity extends Activity {
     private boolean useRamDecode() { return (getDeviceRamGb() >= 9.2 || isDevOverride()) && prefs.getString("studio_mode", "disk").equals("ram"); }
 
     private void showMainMenu() {
-        String[] opts = {"⚙ Setup & Permissions (1-Tap)", "📚 Specialized Dictionaries", "⚡ Custom Voice Macros", "🧠 Parakeet Mode [" + (useRamDecode() ? "RAM" : "DISK") + "]", "🌐 Switch / Delete Models"};
-        showNeon(darkBuilder().setTitle("☰ Xtalk Menu").setItems(opts, (d, idx) -> {
+        String[] opts = {"⚙ Setup & Permissions (1-Tap)", "📚 Specialized Dictionaries", "🧠 Parakeet Mode [" + (useRamDecode() ? "RAM" : "DISK") + "]", "🌐 Switch / Delete Models"};
+        showNeon(darkBuilder().setTitle("☰ HexTalk Menu").setItems(opts, (d, idx) -> {
             if (idx == 0) showSetupShortcutsDialog();
             else if (idx == 1) showDictPacksDialog();
-            else if (idx == 2) showMacrosDialog();
-            else if (idx == 3) showDecodeModePicker(activeLang.isEmpty() ? "legendary" : activeLang, false);
+            else if (idx == 2) showDecodeModePicker(activeLang.isEmpty() ? "legendary" : activeLang, false);
             else showLanguageMenu(false);
         }).setNegativeButton("Close", null).create(), "#00F0FF");
     }
@@ -192,11 +195,11 @@ public class VoskActivity extends Activity {
     }
 
     private void showSetupShortcutsDialog() {
-        String[] items = {"1. Allow Display Over Other Apps (Float)", "2. Open Accessibility Settings (Auto-Paste)", "3. Open App Info (⋮ -> Allow Restricted Settings)"};
-        showNeon(darkBuilder().setTitle("⚙ 1-Tap Permission Setup").setItems(items, (d, i) -> {
-            if (i == 0) startActivityForResult(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())), OVERLAY_REQ);
+        String[] items = {"1. App Info (Tap ⋮ -> Allow Restricted Settings)", "2. Accessibility Settings (Enable HexTalk)", "3. Display Over Other Apps (Floating Pill)"};
+        showNeon(darkBuilder().setTitle("⚙ Permission Setup (Do in Order)").setItems(items, (d, i) -> {
+            if (i == 0) startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
             else if (i == 1) startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
-            else startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
+            else startActivityForResult(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())), OVERLAY_REQ);
         }).setNegativeButton("Close", null).create(), "#00FF66");
     }
 
@@ -209,7 +212,7 @@ public class VoskActivity extends Activity {
 
     private void showSplashOverlay() {
         final TextView sp = new TextView(this);
-        sp.setText("X T A L K"); sp.setTextSize(36); sp.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        sp.setText("⬡\n\nH E X T A L K"); sp.setTextSize(32); sp.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         sp.setTextColor(Color.parseColor("#00F0FF")); sp.setBackgroundColor(Color.BLACK); sp.setGravity(Gravity.CENTER);
         addContentView(sp, new ViewGroup.LayoutParams(-1, -1));
         AlphaAnimation f = new AlphaAnimation(1f, 0f); f.setStartOffset(650); f.setDuration(400);
@@ -227,9 +230,9 @@ public class VoskActivity extends Activity {
             w.getInsetsController().setSystemBarsAppearance(0, WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS);
         resultView.setBackgroundColor(Color.BLACK); resultView.setTextColor(Color.parseColor("#E2E8F0"));
         if (root != null) styleNeon(root, null, 0f, 6f, 28f);
-        styleNeon(menuBtn, "#FFE600", 0f, 4f, 20f); styleNeon(langBtn, "#00F0FF", 60f, 4f, 20f);
-        styleNeon(shareBtn, "#00FF66", 120f, 4f, 20f); styleNeon(floatBtn, "#FF6B00", 180f, 4f, 20f);
-        styleNeon(micButton, "#00F0FF", 240f, 4f, 20f);
+        styleNeon(menuBtn, "#FFE600", 0f, 4f, 18f); styleNeon(langBtn, "#00F0FF", 50f, 4f, 18f);
+        styleNeon(macroBtn, "#FF003C", 100f, 4f, 18f); styleNeon(shareBtn, "#00FF66", 150f, 4f, 18f);
+        styleNeon(floatBtn, "#FF6B00", 200f, 4f, 18f); styleNeon(micButton, "#00F0FF", 240f, 4f, 20f);
         if (saveClearBtn != null) styleNeon(saveClearBtn, "#00FF66", 90f, 4f, 20f);
         if (historyBtn != null) styleNeon(historyBtn, "#FFE600", 270f, 4f, 20f);
         neonAnim = ValueAnimator.ofFloat(0f, 360f); neonAnim.setDuration(2600); neonAnim.setRepeatCount(-1); neonAnim.setInterpolator(new LinearInterpolator());
@@ -262,7 +265,7 @@ public class VoskActivity extends Activity {
     }
     private void toggleFloatingMic() {
         if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
-            Toast.makeText(this, "Enable 'Display over other apps' for Xtalk", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Enable 'Display over other apps' for HexTalk", Toast.LENGTH_LONG).show();
             startActivityForResult(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())), OVERLAY_REQ);
         } else {
             Intent s = new Intent(this, FloatingMicService.class);
@@ -295,7 +298,7 @@ public class VoskActivity extends Activity {
     private void bootOrPickLanguage() { String s = prefs.getString("selected_lang", ""); if (s.isEmpty()) showLanguageMenu(true); else initLanguage(s); }
     private void showLanguageMenu(boolean first) {
         String[] opts = new String[LANG_NAMES.length + 1]; System.arraycopy(LANG_NAMES, 0, opts, 0, LANG_NAMES.length); opts[LANG_NAMES.length] = "Manage / Delete Downloaded Languages";
-        AlertDialog.Builder b = darkBuilder().setTitle(first ? "Xtalk — Select Engine" : "Switch Engine / Models").setItems(opts, (d, i) -> {
+        AlertDialog.Builder b = darkBuilder().setTitle(first ? "HexTalk — Select Engine" : "Switch Engine / Models").setItems(opts, (d, i) -> {
             if (i == LANG_NAMES.length) { showDeleteModelsDialog(); return; }
             String c = LANG_CODES[i];
             if (isParakeet(c)) { checkParakeetGate(c); return; }
@@ -463,20 +466,20 @@ public class VoskActivity extends Activity {
         return s.length() > 0 ? Character.toUpperCase(s.charAt(0)) + s.substring(1) : s;
     }
     private void saveToHistory(String t) { if (t == null || t.trim().isEmpty()) return; try { JSONArray n = new JSONArray().put(new JSONObject().put("ts", System.currentTimeMillis()).put("text", t.trim())); for (int i = 0; i < logsArray.length(); i++) n.put(logsArray.getJSONObject(i)); logsArray = n; writeFile(logsFile, logsArray.toString()); updateHistoryBtn(); } catch (Exception ignored) {} }
-    private void saveAndClear() { String t = committedText.toString().trim(); if (t.isEmpty()) { Toast.makeText(this, "Nothing to save.", Toast.LENGTH_SHORT).show(); return; } saveToHistory(t); ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Xtalk", t)); committedText.setLength(0); writeFile(draftFile, ""); updateDisplay(); Toast.makeText(this, "Saved & Copied!", Toast.LENGTH_SHORT).show(); }
+    private void saveAndClear() { String t = committedText.toString().trim(); if (t.isEmpty()) { Toast.makeText(this, "Nothing to save.", Toast.LENGTH_SHORT).show(); return; } saveToHistory(t); ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("HexTalk", t)); committedText.setLength(0); writeFile(draftFile, ""); updateDisplay(); Toast.makeText(this, "Saved & Copied!", Toast.LENGTH_SHORT).show(); }
     private void showHistoryDialog() {
         if (logsArray.length() == 0) { Toast.makeText(this, "No saved logs yet.", Toast.LENGTH_SHORT).show(); return; }
         SimpleDateFormat sdf = new SimpleDateFormat("MMM dd, HH:mm", Locale.getDefault()); String[] items = new String[logsArray.length()];
         for (int i = 0; i < logsArray.length(); i++) { JSONObject o = logsArray.optJSONObject(i); String x = o != null ? o.optString("text", "") : ""; items[i] = "[" + (o != null ? sdf.format(new Date(o.optLong("ts"))) : "") + "] " + (x.length() > 65 ? x.substring(0, 65) + "..." : x); }
         showNeon(darkBuilder().setTitle("History (" + logsArray.length() + ")").setItems(items, (d, i) -> showLogActions(i)).setNeutralButton("Export .txt", (d, w) -> exportLogsTxt()).setNegativeButton("Wipe All", (d, w) -> { logsArray = new JSONArray(); writeFile(logsFile, "[]"); updateHistoryBtn(); }).setPositiveButton("Close", null).create(), "#00FF66");
     }
-    private void exportLogsTxt() { startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain").putExtra(Intent.EXTRA_TITLE, "Xtalk_Logs.txt"), EXPORT_REQ); }
+    private void exportLogsTxt() { startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain").putExtra(Intent.EXTRA_TITLE, "HexTalk_Logs.txt"), EXPORT_REQ); }
     @Override protected void onActivityResult(int req, int res, Intent d) {
         super.onActivityResult(req, res, d);
         if (req == EXPORT_REQ && res == RESULT_OK && d != null && d.getData() != null) try (OutputStream os = getContentResolver().openOutputStream(d.getData())) {
-            SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()); StringBuilder out = new StringBuilder("=== XTALK LOGS ===\n\n");
+            SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()); StringBuilder out = new StringBuilder("=== HEXTALK LOGS ===\n\n");
             for (int i = 0; i < logsArray.length(); i++) { JSONObject o = logsArray.optJSONObject(i); if (o != null) out.append("[").append(sdf.format(new Date(o.optLong("ts")))).append("]\n").append(o.optString("text")).append("\n\n"); }
-            os.write(out.toString().getBytes()); Toast.makeText(this, "Exported Xtalk_Logs.txt!", Toast.LENGTH_SHORT).show();
+            os.write(out.toString().getBytes()); Toast.makeText(this, "Exported HexTalk_Logs.txt!", Toast.LENGTH_SHORT).show();
         } catch (Exception e) { Toast.makeText(this, "Export error: " + e.getMessage(), Toast.LENGTH_SHORT).show(); }
     }
     private void showLogActions(int idx) {
@@ -487,7 +490,7 @@ public class VoskActivity extends Activity {
     private void updateHistoryBtn() { if (historyBtn != null) historyBtn.setText("History (" + logsArray.length() + ")"); }
     private void updateDisplay() { resultView.setText(committedText.length() > 0 ? committedText.toString() : "Tap 'Start Speaking'. Say 'period', 'comma', 'backspace', 'undo last'."); }
     private void copyText(String t, String msg) {
-        if (t.isEmpty()) return; ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Xtalk", t));
+        if (t.isEmpty()) return; ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("HexTalk", t));
         if (XtalkAccessibilityService.autoInsertText(t)) { saveToHistory(t); committedText.setLength(0); writeFile(draftFile, ""); updateDisplay(); Toast.makeText(this, "Inserted & Saved!", Toast.LENGTH_SHORT).show(); }
         else Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
     }
