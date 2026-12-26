@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Xtalk</string>
-    <string name="accessibility_desc">Xtalk auto-pastes your offline voice dictation at your cursor. 100% offline, zero data leaves your phone.</string>
+    <string name="app_name">Hextalk</string>
+    <string name="accessibility_desc">Hextalk auto-pastes your offline voice dictation at your cursor. 100% offline, zero data leaves your phone.</string>
     <string name="recognize_file">Save &amp; Clear</string>
     <string name="recognize_microphone">Start Speaking</string>
     <string name="stop_microphone">Stop Speaking</string>
